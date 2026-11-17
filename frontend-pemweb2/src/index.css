@@ -1,0 +1,50 @@
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  margin: 0;
+  padding: 0 16px;
+  color: #1a1a1a;
+  background: #fff;
+}
+
+label {
+  display: block;
+  margin-top: 12px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+input,
+select {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+input[type='search'] {
+  max-width: 320px;
+}
+
+button {
+  margin-top: 16px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+td button {
+  margin-top: 0;
+}
+
+p button {
+  margin-top: 0;
+  margin-left: 8px;
+}
+
+table {
+  border-collapse: collapse;
+}
