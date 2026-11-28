@@ -1,0 +1,89 @@
+# Deployment Modul 10 dalam bentuk kontainer.
+# Setara langkah modul pada satu mesin:
+#   Langkah 4 (Laravel produksi)  -> layanan `laravel`
+#   Langkah 5+6 (binary + systemd) -> layanan `fiber` (restart: always
+#                                    menggantikan Restart=always pada unit systemd)
+#   Langkah 7 (reverse proxy)     -> layanan `nginx`
+#   Langkah 8 (frontend statis)   -> dibangun lalu dilayani `nginx` pada /
+# Jalankan: docker compose up -d --build (dari folder ini)
+name: pemweb2
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootproduksi123
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro,z
+      - db-pemweb2:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootproduksi123"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: always
+
+  laravel:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/laravel/Dockerfile
+    environment:
+      APP_NAME: Praktikum Pemweb2
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8080/laravel
+      # Kunci milik deployment demo lokal; produksi wajib key:generate sendiri.
+      APP_KEY: base64:36KPukCPuG4jPty7PSGOqibDpYYG1tDjP7K1Gk96Sjc=
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: pemweb2_praktikum
+      DB_USERNAME: yudha
+      DB_PASSWORD: "12345"
+      CORS_ORIGINS: http://localhost:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: always
+
+  fiber:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/fiber/Dockerfile
+    environment:
+      APP_NAME: Pemweb2 Fiber API
+      APP_ENV: production
+      APP_PORT: "3000"
+      API_KEY: pemweb2-kunci-rahasia
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: pemweb2_fiber
+      DB_USER: root
+      DB_PASS: rootproduksi123
+      JWT_SECRET: 8a630a391aa1d341f9d89b985ed49e6b6ffb460c8212b721bc8967d810465d8a
+      JWT_TTL_MENIT: "120"
+      CORS_ORIGIN: http://localhost:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: always
+
+  nginx:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/nginx/Dockerfile
+      args:
+        VITE_API_LARAVEL: http://localhost:8080/laravel/api
+        VITE_API_FIBER: http://localhost:8080/fiber/api
+        VITE_BACKEND: laravel
+        VITE_API_KEY_FIBER: pemweb2-kunci-rahasia
+    ports:
+      - "8080:80"
+    depends_on:
+      - laravel
+      - fiber
+    restart: always
+
+volumes:
+  db-pemweb2:
